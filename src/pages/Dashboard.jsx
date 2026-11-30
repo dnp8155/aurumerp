@@ -10,6 +10,7 @@ import StockOverview from "@/components/erp/StockOverview";
 import DashboardCharts from "@/components/erp/DashboardCharts";
 import DashboardFilterBar from "@/components/erp/DashboardFilterBar";
 import TallySyncStatusPanel from "@/components/erp/TallySyncStatusPanel";
+import DashboardAiSummary from "@/components/erp/DashboardAiSummary";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -172,6 +173,8 @@ export default function Dashboard() {
         <Kpi label={t("dash.in_transit")} value={stats.dispatched} sub="Shipments on the move" icon={Truck} />
         <Kpi label={t("dash.discrepancies")} value={stats.discrepancies} sub="Receipts or shipments off" icon={AlertTriangle} />
       </div>
+
+      <DashboardAiSummary />
 
       <TallySyncStatusPanel />
 

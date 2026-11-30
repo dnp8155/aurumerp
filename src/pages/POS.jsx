@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Search, ShoppingCart, Plus, Minus, Receipt, Printer, X, Package, RotateCcw, CreditCard, MapPin, Camera, Tag, Pencil, Check, MessageCircle, CalendarClock, Wrench, PanelRightOpen, Sparkles } from "lucide-react";
 import CustomerPhoneLookup from "@/components/erp/CustomerPhoneLookup";
+import { findOrCreateCustomerByPhone, earnPoints, redeemPoints, adjustPointsOnReturn, pointsToRupees } from "@/lib/loyalty";
 import PosPhotoScan from "@/components/erp/PosPhotoScan";
 import VisualProductIdentifier from "@/components/erp/VisualProductIdentifier";
 import ReturnSearchSection from "@/components/erp/ReturnSearchSection";
@@ -83,6 +84,10 @@ export default function POS() {
   const [userRole, setUserRole] = useState("admin");
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [nextStep, setNextStep] = useState(null);
+  const [loyaltyCustomer, setLoyaltyCustomer] = useState(null);
+  const [loyaltyBalance, setLoyaltyBalance] = useState(0);
+  const [redeemPts, setRedeemPts] = useState(0);
+  const [appliedRedeem, setAppliedRedeem] = useState(0);
   const { toast } = useToast();
   const { t } = useI18n();
   const searchRef = useRef(null);
@@ -92,6 +97,22 @@ export default function POS() {
     loadData();
     base44.auth.me().then(u => setUserRole(u?.role || "user")).catch(() => setUserRole("user"));
   }, []);
+
+  // Load loyalty balance when a 10-digit phone is entered
+  useEffect(() => {
+    const digits = (customerPhone || "").replace(/\D/g, "").slice(-10);
+    if (digits.length === 10) {
+      findOrCreateCustomerByPhone(digits, customerName).then((c) => {
+        setLoyaltyCustomer(c);
+        setLoyaltyBalance(c?.loyalty_points || 0);
+      });
+    } else {
+      setLoyaltyCustomer(null);
+      setLoyaltyBalance(0);
+    }
+    setRedeemPts(0);
+    setAppliedRedeem(0);
+  }, [customerPhone]);
 
   const isShopView = userRole !== "admin";
 
@@ -324,6 +345,7 @@ export default function POS() {
         customer_gstin: saleType === "b2b" ? customerGstin.trim() : undefined,
         store_id: selectedStore,
         store_name: store?.name,
+        customer_id: loyaltyCustomer?.id || undefined,
         items: itemsWithGst,
         subtotal,
         subtotal_before_gst: subtotalBeforeGst,
@@ -363,6 +385,14 @@ export default function POS() {
         }
       }
 
+      // Loyalty: redeem applied points, then earn on the net paid amount
+      if (loyaltyCustomer && appliedRedeem > 0) {
+        try { await redeemPoints(loyaltyCustomer, appliedRedeem, sale.id, saleNumber); } catch {}
+      }
+      if (loyaltyCustomer && totalAmount > 0) {
+        try { await earnPoints(loyaltyCustomer, totalAmount, sale.id, saleNumber); } catch {}
+      }
+
       // Fire-and-forget automatic Tally sync for this sale
       try { const { triggerTallySync } = await import("@/lib/tallySyncTrigger"); triggerTallySync("sale", sale.id); } catch {}
 
@@ -384,6 +414,8 @@ export default function POS() {
       setAdvanceAmount(0);
       setSaleType("b2c");
       setCustomerGstin("");
+      setRedeemPts(0);
+      setAppliedRedeem(0);
       setCheckoutOpen(false);
       setWhatsappSent(false);
       toast({ title: "Sale completed", description: saleNumber });
@@ -413,6 +445,14 @@ export default function POS() {
         return_reason: reason,
         payment_status: "refunded"
       });
+
+      // Loyalty: reverse earned points for the refunded amount
+      if (sale.customer_id && refundAmount > 0) {
+        try {
+          const cust = await base44.entities.Customer.get(sale.customer_id).catch(() => null);
+          if (cust) await adjustPointsOnReturn(cust, refundAmount, sale.id, sale.sale_number);
+        } catch {}
+      }
 
       toast({ title: "Return processed", description: `Refund: ₹${refundAmount.toLocaleString()}` });
       setReturnSale(null);
@@ -944,6 +984,44 @@ export default function POS() {
             {((paymentMethod === "card" || paymentMethod === "cheque") && totalAmount >= 50000 && !customerPhone.trim()) && (
               <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs text-amber-700">
                 Customer phone is mandatory for {paymentMethod} payments above ₹50,000
+              </div>
+            )}
+
+            {/* Loyalty points */}
+            {loyaltyCustomer && (
+              <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3 space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-violet-700">Loyalty Points</span>
+                  <span className="font-bold text-violet-700">{loyaltyBalance} pts</span>
+                </div>
+                {appliedRedeem > 0 ? (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-emerald-700">Redeeming {appliedRedeem} pts = ₹{pointsToRupees(appliedRedeem).toLocaleString()} discount applied</span>
+                    <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => { setDiscount(Math.max(0, discount - pointsToRupees(appliedRedeem))); setAppliedRedeem(0); setRedeemPts(0); }}>Remove</Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      max={loyaltyBalance}
+                      value={redeemPts}
+                      onChange={(e) => setRedeemPts(Math.min(Number(e.target.value) || 0, loyaltyBalance))}
+                      placeholder="pts to redeem"
+                      className="h-8 w-28"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={redeemPts <= 0}
+                      onClick={() => { const v = pointsToRupees(redeemPts); setDiscount(discount + v); setAppliedRedeem(redeemPts); }}
+                    >
+                      Redeem (₹{pointsToRupees(redeemPts).toLocaleString()})
+                    </Button>
+                  </div>
+                )}
+                <p className="text-[11px] text-muted-foreground">1 pt = ₹1 discount. Earn 1 pt per ₹100 spent on this bill.</p>
               </div>
             )}
           </div>

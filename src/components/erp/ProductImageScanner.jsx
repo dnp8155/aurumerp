@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
  * Calls the extractProductDetails backend function.
  * Returns the recognized product details to the parent via onProductRecognized.
  */
-export default function ProductImageScanner({ onProductRecognized, buttonLabel = "Scan Product", buttonVariant = "outline", className = "" }) {
+export default function ProductImageScanner({ onProductRecognized, buttonLabel = "Scan Product", buttonVariant = "outline", className = "", actionLabel = "Add to Purchase Order" }) {
   const [open, setOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -136,7 +136,7 @@ export default function ProductImageScanner({ onProductRecognized, buttonLabel =
                 <DetailField label="Is Set" value={result.is_set ? "Yes" : "No"} />
               </div>
               <Button type="button" className="w-full" onClick={handleAddToPO}>
-                <ImageIcon className="mr-2 h-4 w-4" /> Add to Purchase Order
+                <ImageIcon className="mr-2 h-4 w-4" /> {actionLabel}
               </Button>
             </div>
           )}

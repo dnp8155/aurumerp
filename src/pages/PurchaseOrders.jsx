@@ -9,6 +9,7 @@ import StatusBadge from "@/components/erp/StatusBadge";
 import PageHeader from "@/components/erp/PageHeader";
 import EmptyState from "@/components/erp/EmptyState";
 import POPrintLabels from "@/components/erp/POPrintLabels";
+import POApprovalChain from "@/components/erp/POApprovalChain";
 import { useToast } from "@/components/ui/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { formatGstType, formatPricingType } from "@/lib/gstUtils";
@@ -173,6 +174,7 @@ export default function PurchaseOrders() {
                 )}
                 <div className="flex justify-between pt-2 border-t"><span className="font-semibold">Total (with GST):</span><span className="font-bold text-primary">₹{((viewPO.total_with_gst || viewPO.total_amount || 0)).toLocaleString()}</span></div>
               </div>
+              <POApprovalChain po={viewPO} onUpdated={async () => { const updated = await base44.entities.PurchaseOrder.get(viewPO.id); setViewPO(updated); loadData(); }} />
               {viewPO.notes && <div className="text-sm"><span className="text-muted-foreground">Notes:</span> {viewPO.notes}</div>}
               <POPrintLabels poNumber={viewPO.po_number} vendorCode={viewPO.vendor_code} />
             </div>

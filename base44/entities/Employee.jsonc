@@ -43,6 +43,57 @@
       "type": "string",
       "title": "Employee Branch"
     },
+    "id_type": {
+      "type": "string",
+      "title": "ID Type",
+      "enum": [
+        "Aadhaar",
+        "PAN",
+        "Voter ID",
+        "Driving License",
+        "Passport",
+        "Other"
+      ]
+    },
+    "id_number": {
+      "type": "string",
+      "title": "ID Number"
+    },
+    "id_front_image_uri": {
+      "type": "string",
+      "title": "ID Front Image (private)"
+    },
+    "id_back_image_uri": {
+      "type": "string",
+      "title": "ID Back Image (private)"
+    },
+    "offer_letter_uri": {
+      "type": "string",
+      "title": "Offer Letter (private, optional)"
+    },
+    "referrer_name": {
+      "type": "string",
+      "title": "Referrer Name (optional)"
+    },
+    "referrer_phone": {
+      "type": "string",
+      "title": "Referrer Phone (optional)"
+    },
+    "onboarding_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "documents_collected",
+        "onboarded"
+      ],
+      "default": "pending",
+      "title": "Onboarding Status",
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green"
+      ]
+    },
     "status": {
       "type": "string",
       "enum": [

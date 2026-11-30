@@ -22,6 +22,7 @@ import BarcodeLabel from "@/components/erp/BarcodeLabel";
 import BarcodeDisplay from "@/components/erp/BarcodeDisplay";
 import BarcodeScanInfo from "@/components/erp/BarcodeScanInfo";
 import NextStepDialog from "@/components/erp/NextStepDialog";
+import ProductImageScanner from "@/components/erp/ProductImageScanner";
 import { fuzzyMatchAny } from "@/lib/fuzzySearch";
 import { useToast } from "@/components/ui/use-toast";
 import { useI18n } from "@/lib/i18n";
@@ -144,13 +145,41 @@ export default function BarcodeEngine() {
     }
   };
 
+  // When a barcode label is misplaced, upload a photo to find the live product
+  // and pre-fill the generation form so a new barcode can be reprinted.
+  const handleImageRecognized = async (recognized) => {
+    if (recognized.matched_existing && recognized.matched_product_id) {
+      try {
+        const prod = await base44.entities.Product.get(recognized.matched_product_id);
+        const byCode = products.find((p) => p.product_code === prod?.sku);
+        if (byCode) {
+          setForm((f) => ({ ...f, product_code: byCode.product_code }));
+          toast({ title: "Product found by photo", description: `${byCode.product_name} (${byCode.product_code})` });
+          return;
+        }
+      } catch { /* fall through to name match */ }
+    }
+    const byName = products.find((p) => p.product_name === recognized.product_name);
+    if (byName) {
+      setForm((f) => ({ ...f, product_code: byName.product_code }));
+      toast({ title: "Product found by photo", description: byName.product_name });
+      return;
+    }
+    toast({ title: "No matching product", description: "Select the product manually from the dropdown.", variant: "destructive" });
+  };
+
   const handlePrint = () => {
     window.print();
   };
 
   const filteredRecords = records.filter(r => {
     if (!searchTerm) return true;
-    return fuzzyMatchAny(searchTerm, r.barcode, r.sku, r.product_name, r.alias, r.stock_item_name);
+    return fuzzyMatchAny(
+      searchTerm,
+      r.barcode, r.sku, r.product_code, r.product_name, r.short_code, r.alias,
+      r.part_no, r.party_name, r.store_name, r.store_code, r.stock_item_name,
+      r.stock_group, r.collection_code, r.name_code, r.description, r.vendor_name, r.vendor_code
+    );
   });
 
   return (
@@ -176,13 +205,21 @@ export default function BarcodeEngine() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <Label>Product *</Label>
+              <div className="flex items-center justify-between mb-1">
+                <Label>Product *</Label>
+                <ProductImageScanner
+                  buttonLabel="Find by Photo"
+                  actionLabel="Use this product"
+                  onProductRecognized={handleImageRecognized}
+                />
+              </div>
               <Select value={form.product_code} onValueChange={v => setForm({ ...form, product_code: v })}>
                 <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
                 <SelectContent>
                   {products.map(p => <SelectItem key={p.id} value={p.product_code}>{p.product_code} — {p.product_name} ({p.short_code})</SelectItem>)}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground mt-1">Lost a barcode label? Upload a photo to find the live product and reprint.</p>
             </div>
             <div>
               <Label>Price *</Label>
@@ -277,12 +314,12 @@ export default function BarcodeEngine() {
       </div>
 
       {/* Records table */}
-      <div className="mb-4 flex gap-2">
+      <div className="mb-2 flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Scan or search barcode, SKU, product, alias..."
+            placeholder="Scan or search barcode, SKU, product code, name, alias, part no, party, store, collection..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleScan()}
@@ -290,6 +327,9 @@ export default function BarcodeEngine() {
         </div>
         <Button variant="outline" onClick={handleScan}><Search className="mr-2 h-4 w-4" /> Scan</Button>
       </div>
+      <p className="text-xs text-muted-foreground mb-4">
+        Searches: barcode, SKU, product code, name, short code, alias, part no, party, store, stock item, stock group, collection, vendor.
+      </p>
 
       {loading ? (
         <div className="h-64 rounded-xl bg-muted animate-pulse" />

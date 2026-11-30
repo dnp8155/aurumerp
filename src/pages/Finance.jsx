@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { Wallet, TrendingUp, TrendingDown, Plus, Trash2, FileBarChart, RefreshCw, ShoppingBag, CreditCard, Banknote, Clock, Filter, ScanLine, Upload, Landmark, Scale, ArrowDownLeft, ArrowUpRight, X, Link2 } from "lucide-react";
+import { Wallet, TrendingUp, TrendingDown, Plus, Trash2, FileBarChart, RefreshCw, ShoppingBag, CreditCard, Banknote, Clock, Filter, ScanLine, Upload, Landmark, Scale, ArrowDownLeft, ArrowUpRight, X, Link2, Zap } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger
 } from "@/components/ui/dialog";
 import ConfirmCloseDialog from "@/components/erp/ConfirmCloseDialog";
+import QuickExpenseDialog from "@/components/erp/QuickExpenseDialog";
+import CashDepositDialog from "@/components/erp/CashDepositDialog";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table";
@@ -305,6 +307,8 @@ function ExpensesTab({ storeId, stores }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [depositOpen, setDepositOpen] = useState(false);
   const INITIAL_EXPENSE = { category: "miscellaneous", description: "", amount: 0, gst_amount: 0, vendor_id: "", store_id: "", payment_mode: "bank", expense_date: new Date().toISOString().split("T")[0], notes: "" };
   const [form, setForm] = useState(INITIAL_EXPENSE);
   const expenseDirty = JSON.stringify(form) !== JSON.stringify(INITIAL_EXPENSE);
@@ -424,7 +428,13 @@ function ExpensesTab({ storeId, stores }) {
 
   return (
     <div>
-      <div className="flex justify-end mb-4 gap-2">
+      <div className="flex flex-wrap justify-end mb-4 gap-2">
+        <Button variant="outline" onClick={() => setDepositOpen(true)}>
+          <Landmark className="mr-2 h-4 w-4" /> Deposit Cash to Bank
+        </Button>
+        <Button variant="outline" onClick={() => setQuickOpen(true)}>
+          <Zap className="mr-2 h-4 w-4" /> Quick Expense
+        </Button>
         <Dialog open={scanOpen} onOpenChange={setScanOpen}>
           <DialogTrigger asChild>
             <Button variant="outline"><ScanLine className="mr-2 h-4 w-4" /> Scan Receipt</Button>
@@ -521,6 +531,8 @@ function ExpensesTab({ storeId, stores }) {
             </form>
           </DialogContent>
         </ConfirmCloseDialog>
+        <QuickExpenseDialog open={quickOpen} onOpenChange={setQuickOpen} storeId={storeId} stores={stores} onSaved={loadData} />
+        <CashDepositDialog open={depositOpen} onOpenChange={setDepositOpen} storeId={storeId} onSaved={loadData} />
       </div>
 
       {loading ? (

@@ -238,6 +238,88 @@
       "format": "date-time",
       "title": "Approved Date"
     },
+    "approval_stage": {
+      "type": "string",
+      "enum": [
+        "procurement",
+        "accounts_review",
+        "vendor_shared",
+        "pm_confirm",
+        "approved",
+        "rejected"
+      ],
+      "default": "procurement",
+      "title": "Approval Stage",
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "red"
+      ]
+    },
+    "approval_chain": {
+      "type": "array",
+      "title": "Approval Chain History",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "approver": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "accounts_approved_by": {
+      "type": "string",
+      "title": "Accounts Approved By"
+    },
+    "accounts_approved_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Accounts Approved Date"
+    },
+    "vendor_shared": {
+      "type": "boolean",
+      "default": false,
+      "title": "PO Shared with Vendor"
+    },
+    "vendor_shared_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Vendor Shared Date"
+    },
+    "pm_approved_by": {
+      "type": "string",
+      "title": "Purchase Manager Approved By"
+    },
+    "pm_approved_date": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Purchase Manager Approved Date"
+    },
+    "approval_locked": {
+      "type": "boolean",
+      "default": false,
+      "title": "Approval Locked (no edits after final approval)"
+    },
     "tally_synced": {
       "type": "boolean",
       "default": false,

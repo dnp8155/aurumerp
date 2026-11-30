@@ -17,6 +17,8 @@
         "logistics",
         "maintenance",
         "miscellaneous",
+        "tea_snacks",
+        "repair",
         "taxes"
       ],
       "title": "Expense Category"

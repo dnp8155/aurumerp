@@ -57,7 +57,8 @@ function EmployeesTab() {
   const [search, setSearch] = useState("");
   const [deptFilter, setDeptFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [form, setForm] = useState({ name: "", contact_number: "", address: "", date_of_joining: "", designation: "", department: "", branch: "", current_monthly_salary: 0, status: "active" });
+  const [form, setForm] = useState({ name: "", contact_number: "", address: "", date_of_joining: "", designation: "", department: "", branch: "", current_monthly_salary: 0, status: "active", id_type: "Aadhaar", id_number: "", id_front_image_uri: "", id_back_image_uri: "", offer_letter_uri: "", referrer_name: "", referrer_phone: "", onboarding_status: "pending" });
+  const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
   const { t } = useI18n();
 
@@ -74,9 +75,23 @@ function EmployeesTab() {
     }
   };
 
+  const handleUpload = async (field, file) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      setForm((f) => ({ ...f, [field]: file_uri }));
+      toast({ title: "Uploaded", description: file.name });
+    } catch (err) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleEdit = (emp) => {
     setEditing(emp);
-    setForm({ name: emp.name || "", contact_number: emp.contact_number || "", address: emp.address || "", date_of_joining: emp.date_of_joining || "", designation: emp.designation || "", department: emp.department || "", branch: emp.branch || "", current_monthly_salary: emp.current_monthly_salary || 0, status: emp.status || "active" });
+    setForm({ name: emp.name || "", contact_number: emp.contact_number || "", address: emp.address || "", date_of_joining: emp.date_of_joining || "", designation: emp.designation || "", department: emp.department || "", branch: emp.branch || "", current_monthly_salary: emp.current_monthly_salary || 0, status: emp.status || "active", id_type: emp.id_type || "Aadhaar", id_number: emp.id_number || "", id_front_image_uri: emp.id_front_image_uri || "", id_back_image_uri: emp.id_back_image_uri || "", offer_letter_uri: emp.offer_letter_uri || "", referrer_name: emp.referrer_name || "", referrer_phone: emp.referrer_phone || "", onboarding_status: emp.onboarding_status || "pending" });
     setDialogOpen(true);
   };
 
@@ -92,7 +107,7 @@ function EmployeesTab() {
       }
       setDialogOpen(false);
       setEditing(null);
-      setForm({ name: "", contact_number: "", address: "", date_of_joining: "", designation: "", department: "", branch: "", current_monthly_salary: 0, status: "active" });
+      setForm({ name: "", contact_number: "", address: "", date_of_joining: "", designation: "", department: "", branch: "", current_monthly_salary: 0, status: "active", id_type: "Aadhaar", id_number: "", id_front_image_uri: "", id_back_image_uri: "", offer_letter_uri: "", referrer_name: "", referrer_phone: "", onboarding_status: "pending" });
       loadEmployees();
     } catch (err) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -149,7 +164,7 @@ function EmployeesTab() {
             </SelectContent>
           </Select>
         </div>
-        <Button onClick={() => { setEditing(null); setForm({ name: "", contact_number: "", address: "", date_of_joining: "", designation: "", department: "", branch: "", current_monthly_salary: 0, status: "active" }); setDialogOpen(true); }}>
+        <Button onClick={() => { setEditing(null); setForm({ name: "", contact_number: "", address: "", date_of_joining: "", designation: "", department: "", branch: "", current_monthly_salary: 0, status: "active", id_type: "Aadhaar", id_number: "", id_front_image_uri: "", id_back_image_uri: "", offer_letter_uri: "", referrer_name: "", referrer_phone: "", onboarding_status: "pending" }); setDialogOpen(true); }}>
           <UserPlus className="mr-2 h-4 w-4" /> Add Employee
         </Button>
       </div>
@@ -222,6 +237,78 @@ function EmployeesTab() {
                   <SelectContent>
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="inactive">Inactive</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Onboarding: ID + Referrer + Offer Letter */}
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-3">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Onboarding Documents (stored privately)</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>ID Type</Label>
+                  <Select value={form.id_type} onValueChange={v => setForm({ ...form, id_type: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Aadhaar">Aadhaar</SelectItem>
+                      <SelectItem value="PAN">PAN</SelectItem>
+                      <SelectItem value="Voter ID">Voter ID</SelectItem>
+                      <SelectItem value="Driving License">Driving License</SelectItem>
+                      <SelectItem value="Passport">Passport</SelectItem>
+                      <SelectItem value="Other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div><Label>ID Number</Label><Input value={form.id_number} onChange={e => setForm({ ...form, id_number: e.target.value })} placeholder="ID number" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>ID Front Photo</Label>
+                  {form.id_front_image_uri ? (
+                    <div className="flex items-center gap-2 text-xs text-emerald-600"><Check className="h-3.5 w-3.5" /> Uploaded <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setForm({ ...form, id_front_image_uri: "" })}>Remove</Button></div>
+                  ) : (
+                    <label className="flex items-center gap-2 rounded-md border border-dashed p-2 cursor-pointer hover:bg-accent text-xs text-muted-foreground">
+                      <Upload className="h-3.5 w-3.5" /> Upload front
+                      <input type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files[0]; if (f) handleUpload("id_front_image_uri", f); }} disabled={uploading} />
+                    </label>
+                  )}
+                </div>
+                <div>
+                  <Label>ID Back Photo</Label>
+                  {form.id_back_image_uri ? (
+                    <div className="flex items-center gap-2 text-xs text-emerald-600"><Check className="h-3.5 w-3.5" /> Uploaded <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setForm({ ...form, id_back_image_uri: "" })}>Remove</Button></div>
+                  ) : (
+                    <label className="flex items-center gap-2 rounded-md border border-dashed p-2 cursor-pointer hover:bg-accent text-xs text-muted-foreground">
+                      <Upload className="h-3.5 w-3.5" /> Upload back
+                      <input type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files[0]; if (f) handleUpload("id_back_image_uri", f); }} disabled={uploading} />
+                    </label>
+                  )}
+                </div>
+              </div>
+              <div>
+                <Label>Offer Letter (optional)</Label>
+                {form.offer_letter_uri ? (
+                  <div className="flex items-center gap-2 text-xs text-emerald-600"><Check className="h-3.5 w-3.5" /> Uploaded <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setForm({ ...form, offer_letter_uri: "" })}>Remove</Button></div>
+                ) : (
+                  <label className="flex items-center gap-2 rounded-md border border-dashed p-2 cursor-pointer hover:bg-accent text-xs text-muted-foreground">
+                    <Upload className="h-3.5 w-3.5" /> Upload offer letter (PDF/image)
+                    <input type="file" accept="image/*,application/pdf" className="hidden" onChange={e => { const f = e.target.files[0]; if (f) handleUpload("offer_letter_uri", f); }} disabled={uploading} />
+                  </label>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div><Label>Referrer Name (optional)</Label><Input value={form.referrer_name} onChange={e => setForm({ ...form, referrer_name: e.target.value })} /></div>
+                <div><Label>Referrer Phone (optional)</Label><Input value={form.referrer_phone} onChange={e => setForm({ ...form, referrer_phone: e.target.value })} /></div>
+              </div>
+              <div>
+                <Label>Onboarding Status</Label>
+                <Select value={form.onboarding_status} onValueChange={v => setForm({ ...form, onboarding_status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="documents_collected">Documents Collected</SelectItem>
+                    <SelectItem value="onboarded">Onboarded</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -103,6 +103,10 @@ export default function Returns() {
   const handleCreate = async () => {
     if (!selectedSale) { toast({ title: "Select a sale", variant: "destructive" }); return; }
     if (returnItems.length === 0) { toast({ title: "Select items to return", variant: "destructive" }); return; }
+    if (!returnReason.trim()) { toast({ title: "Return reason required", description: "Please choose a reason for the return.", variant: "destructive" }); return; }
+    if (returnReason === "Other" && !returnReasonDetails.trim()) { toast({ title: "Reason details required", description: "Describe the 'Other' reason.", variant: "destructive" }); return; }
+    if (refundMethod === "cheque" && !chequeName.trim()) { toast({ title: "Cheque name required", description: "Enter the cheque payee name.", variant: "destructive" }); return; }
+    if (refundMethod === "cheque" && !chequeNumber.trim()) { toast({ title: "Cheque number required", description: "Enter the cheque number.", variant: "destructive" }); return; }
     try {
       const user = await base44.auth.me().catch(() => null);
       const returnNumber = `RET-${Date.now().toString().slice(-8)}`;

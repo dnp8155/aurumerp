@@ -4,7 +4,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Calculator, AlertTriangle, History, Check } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calculator, AlertTriangle, History, Check, Store, Globe } from "lucide-react";
 import PricingRuleBuilder from "./PricingRuleBuilder";
 import { executePricingRule, formatRuleSteps, validateSteps } from "@/lib/pricingEngine";
 import { useToast } from "@/components/ui/use-toast";
@@ -13,6 +14,7 @@ export default function PricingRuleManager({ vendor, open, onOpenChange, onSaved
   const [rules, setRules] = useState([]);
   const [steps, setSteps] = useState([{ sequence: 1, operation: "multiply", operand: "" }]);
   const [ruleName, setRuleName] = useState("");
+  const [channel, setChannel] = useState("all");
   const [testPrice, setTestPrice] = useState(600);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -30,8 +32,9 @@ export default function PricingRuleManager({ vendor, open, onOpenChange, onSaved
     }
   };
 
-  const activeRule = rules.find((r) => r.is_active);
-  const inactiveRules = rules.filter((r) => !r.is_active).sort((a, b) => (b.version_number || 0) - (a.version_number || 0));
+  const activeRule = rules.find((r) => r.is_active && (r.applies_to_channel || "all") === channel);
+  const inactiveRules = rules.filter((r) => !r.is_active && (r.applies_to_channel || "all") === channel).sort((a, b) => (b.version_number || 0) - (a.version_number || 0));
+  const channelLabel = (ch) => ch === "store" ? "Store" : ch === "ecommerce" ? "E-commerce" : "All Channels";
 
   const handleSave = () => {
     const validation = validateSteps(steps);
@@ -42,19 +45,21 @@ export default function PricingRuleManager({ vendor, open, onOpenChange, onSaved
   const confirmSave = async () => {
     try {
       const user = await base44.auth.me();
-      const nextVersion = (rules.length || 0) + 1;
+      const sameChannelRules = rules.filter((r) => (r.applies_to_channel || "all") === channel);
+      const nextVersion = (sameChannelRules.length || 0) + 1;
       if (activeRule) {
         await base44.entities.VendorPricingRule.update(activeRule.id, { is_active: false, effective_to: new Date().toISOString().split("T")[0] });
       }
       await base44.entities.VendorPricingRule.create({
         vendor_id: vendor.id, vendor_name: vendor.name,
         rule_name: ruleName || `Rule V${nextVersion}`, version_number: nextVersion, is_active: true,
+        applies_to_channel: channel,
         steps: steps.map((s, i) => ({ ...s, sequence: i + 1, operand: Number(s.operand) })),
         effective_from: new Date().toISOString().split("T")[0],
         created_by: user?.full_name || user?.email || "Unknown", status: "active",
       });
-      toast({ title: "✅ Pricing rule saved", description: `Version ${nextVersion} is now active for ${vendor.name}` });
-      setConfirmOpen(false); setSteps([{ sequence: 1, operation: "multiply", operand: "" }]); setRuleName("");
+      toast({ title: "✅ Pricing rule saved", description: `Version ${nextVersion} (${channelLabel(channel)}) is now active for ${vendor.name}` });
+      setConfirmOpen(false); setSteps([{ sequence: 1, operation: "multiply", operand: "" }]); setRuleName(""); setChannel("all");
       loadRules(); onSaved?.();
     } catch (err) { toast({ title: "Error", description: err.message, variant: "destructive" }); }
   };
@@ -83,11 +88,23 @@ export default function PricingRuleManager({ vendor, open, onOpenChange, onSaved
                 <span className="text-xs text-emerald-600">Since {activeRule.effective_from}</span>
               </div>
               <div className="text-sm">Formula: <span className="font-mono">{formatRuleSteps(activeRule.steps)}</span></div>
-              <div className="text-xs text-muted-foreground">Created by {activeRule.created_by}</div>
+              <div className="text-xs text-muted-foreground">Channel: {channelLabel(activeRule.applies_to_channel || "all")} · Created by {activeRule.created_by}</div>
             </div>
           )}
           <div className="space-y-3">
             <div><Label>Rule Name</Label><Input value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="e.g. Standard Markup, Festive Pricing" /></div>
+            <div>
+              <Label>Applies To Channel</Label>
+              <Select value={channel} onValueChange={setChannel}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Channels</SelectItem>
+                  <SelectItem value="store"><span className="flex items-center gap-2"><Store className="h-3.5 w-3.5" /> Store (Retail Counter)</span></SelectItem>
+                  <SelectItem value="ecommerce"><span className="flex items-center gap-2"><Globe className="h-3.5 w-3.5" /> E-commerce (Website/Amazon/Flipkart)</span></SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">Set separate pricing rules for store vs e-commerce so the same SKU can have different margins per channel.</p>
+            </div>
             <PricingRuleBuilder steps={steps} onChange={setSteps} testPrice={testPrice} onTestPriceChange={setTestPrice} />
           </div>
           <Button variant="ghost" size="sm" onClick={() => setShowHistory(!showHistory)}>
@@ -95,10 +112,10 @@ export default function PricingRuleManager({ vendor, open, onOpenChange, onSaved
           </Button>
           {showHistory && (
             <div className="space-y-2">
-              {inactiveRules.length === 0 ? <p className="text-sm text-muted-foreground">No previous versions</p> : inactiveRules.map((rule) => (
+              {inactiveRules.length === 0 ? <p className="text-sm text-muted-foreground">No previous versions for {channelLabel(channel)}</p> : inactiveRules.map((rule) => (
                 <div key={rule.id} className="flex items-center justify-between rounded-lg border p-2">
                   <div className="space-y-0.5">
-                    <span className="text-sm font-medium">V{rule.version_number} — {rule.rule_name}</span>
+                    <span className="text-sm font-medium">V{rule.version_number} — {rule.rule_name} <span className="text-xs text-muted-foreground">({channelLabel(rule.applies_to_channel || "all")})</span></span>
                     <p className="text-xs text-muted-foreground">{formatRuleSteps(rule.steps)} · {rule.effective_from} to {rule.effective_to || "now"}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => handleActivate(rule)}>Activate</Button>

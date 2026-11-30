@@ -1,0 +1,6 @@
+{
+  "name": "dashboardAiSummary",
+  "description": "Generates a short AI business-insight summary for the dashboard based on today's or the last 7 days' sales, expenses, payables and stock.",
+  "public": true,
+  "is_block": false
+}

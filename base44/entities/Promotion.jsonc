@@ -1,0 +1,141 @@
+{
+  "name": "Promotion",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Promotion Name"
+    },
+    "code": {
+      "type": "string",
+      "title": "Promo Code (optional)"
+    },
+    "discount_type": {
+      "type": "string",
+      "enum": [
+        "percentage",
+        "flat_amount",
+        "buy_x_get_y"
+      ],
+      "default": "percentage",
+      "title": "Discount Type",
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "discount_value": {
+      "type": "number",
+      "default": 0,
+      "title": "Discount Value (% or \u20b9 or free qty)"
+    },
+    "applies_to": {
+      "type": "string",
+      "enum": [
+        "all",
+        "category",
+        "product"
+      ],
+      "default": "all",
+      "title": "Applies To",
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "category": {
+      "type": "string",
+      "title": "Category (if applies_to=category)"
+    },
+    "product_id": {
+      "type": "string",
+      "title": "Product ID (if applies_to=product)"
+    },
+    "product_name": {
+      "type": "string",
+      "title": "Product Name"
+    },
+    "min_quantity": {
+      "type": "number",
+      "default": 0,
+      "title": "Min Quantity (buy_x_get_y trigger)"
+    },
+    "free_quantity": {
+      "type": "number",
+      "default": 0,
+      "title": "Free Quantity (buy_x_get_y)"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "all",
+        "store",
+        "ecommerce"
+      ],
+      "default": "all",
+      "title": "Channel",
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "store_id": {
+      "type": "string",
+      "title": "Store ID (optional, blank = all stores)"
+    },
+    "store_name": {
+      "type": "string",
+      "title": "Store Name"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "scheduled",
+        "expired",
+        "inactive"
+      ],
+      "default": "active",
+      "title": "Status",
+      "enumColors": [
+        "green",
+        "blue",
+        "gray",
+        "red"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "usage_count": {
+      "type": "number",
+      "default": 0,
+      "title": "Times Used"
+    }
+  },
+  "required": [
+    "name",
+    "discount_type",
+    "discount_value"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {},
+    "delete": {}
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Bell, PackageCheck, AlertTriangle, ShoppingBag, Wallet, Truck, Boxes } from "lucide-react";
@@ -8,7 +8,8 @@ import { useI18n } from "@/lib/i18n";
 
 export default function Notifications() {
   const [open, setOpen] = useState(false);
-  const [alerts, setAlerts] = useState([]);
+  const [rawReminders, setRawReminders] = useState([]);
+  const [rawAlerts, setRawAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const containerRef = useRef(null);
   const navigate = useNavigate();
@@ -24,59 +25,73 @@ export default function Notifications() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  useEffect(() => { loadAlerts(); }, [lang]);
+  // Load raw alert counts once on mount. Translation happens at render time
+  // (useMemo below) so language switches are instantly reactive — no reload,
+  // no stale translated strings persisted in state.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [receipts, inventory, orders, expenses, shipments, products, reminders] = await Promise.all([
+          base44.entities.GoodsReceipt.list('-created_date', 50),
+          base44.entities.Inventory.list('-created_date', 100),
+          base44.entities.Order.list('-created_date', 50),
+          base44.entities.Expense.list('-created_date', 50),
+          base44.entities.Shipment.list('-created_date', 20),
+          base44.entities.Product.list('-created_date', 50),
+          loadReminders(),
+        ]);
+        if (cancelled) return;
 
-  const loadAlerts = async () => {
-    try {
-      const [receipts, inventory, orders, expenses, shipments, products] = await Promise.all([
-        base44.entities.GoodsReceipt.list('-created_date', 50),
-        base44.entities.Inventory.list('-created_date', 100),
-        base44.entities.Order.list('-created_date', 50),
-        base44.entities.Expense.list('-created_date', 50),
-        base44.entities.Shipment.list('-created_date', 20),
-        base44.entities.Product.list('-created_date', 50),
-      ]);
+        const list = [];
+        const pendingQC = (receipts || []).filter(r => r.status === "pending_qc" || r.status === "qc_in_progress").length;
+        if (pendingQC > 0) list.push({ icon: PackageCheck, color: "amber", count: pendingQC, key: "notif.receipts_qc", path: "/goods-receipt" });
 
-      const list = [];
-      const pendingQC = (receipts || []).filter(r => r.status === "pending_qc" || r.status === "qc_in_progress").length;
-      if (pendingQC > 0) list.push({ icon: PackageCheck, color: "amber", title: `${pendingQC} receipts pending QC`, path: "/goods-receipt" });
+        const lowStock = (inventory || []).filter(i => (i.quantity || 0) <= (i.min_stock_level || 0) && i.min_stock_level > 0).length;
+        if (lowStock > 0) list.push({ icon: AlertTriangle, color: "red", count: lowStock, key: "notif.low_stock", path: "/inventory" });
 
-      const lowStock = (inventory || []).filter(i => (i.quantity || 0) <= (i.min_stock_level || 0) && i.min_stock_level > 0).length;
-      if (lowStock > 0) list.push({ icon: AlertTriangle, color: "red", title: `${lowStock} products low on stock`, path: "/inventory" });
+        const outOfStock = (inventory || []).filter(i => (i.quantity || 0) === 0).length;
+        if (outOfStock > 0) list.push({ icon: Boxes, color: "red", count: outOfStock, key: "notif.out_of_stock", path: "/inventory" });
 
-      const outOfStock = (inventory || []).filter(i => (i.quantity || 0) === 0).length;
-      if (outOfStock > 0) list.push({ icon: Boxes, color: "red", title: `${outOfStock} products out of stock`, path: "/inventory" });
+        const pendingOrders = (orders || []).filter(o => o.fulfillment_status === "pending" || o.fulfillment_status === "confirmed").length;
+        if (pendingOrders > 0) list.push({ icon: ShoppingBag, color: "blue", count: pendingOrders, key: "notif.orders_pending", path: "/ecommerce" });
 
-      const pendingOrders = (orders || []).filter(o => o.fulfillment_status === "pending" || o.fulfillment_status === "confirmed").length;
-      if (pendingOrders > 0) list.push({ icon: ShoppingBag, color: "blue", title: `${pendingOrders} online orders pending fulfillment`, path: "/ecommerce" });
+        const pendingExp = (expenses || []).filter(e => e.status === "pending").length;
+        if (pendingExp > 0) list.push({ icon: Wallet, color: "amber", count: pendingExp, key: "notif.expenses_pending", path: "/finance" });
 
-      const pendingExp = (expenses || []).filter(e => e.status === "pending").length;
-      if (pendingExp > 0) list.push({ icon: Wallet, color: "amber", title: `${pendingExp} expenses pending approval`, path: "/finance" });
+        const inTransit = (shipments || []).filter(s => s.status === "dispatched" || s.status === "in_transit").length;
+        if (inTransit > 0) list.push({ icon: Truck, color: "violet", count: inTransit, key: "notif.shipments_transit", path: "/pallets" });
 
-      const inTransit = (shipments || []).filter(s => s.status === "dispatched" || s.status === "in_transit").length;
-      if (inTransit > 0) list.push({ icon: Truck, color: "violet", title: `${inTransit} shipments in transit`, path: "/pallets" });
+        const draftProducts = (products || []).filter(p => p.status === "draft").length;
+        if (draftProducts > 0) list.push({ icon: PackageCheck, color: "blue", count: draftProducts, key: "notif.products_draft", path: "/cataloging" });
 
-      const draftProducts = (products || []).filter(p => p.status === "draft").length;
-      if (draftProducts > 0) list.push({ icon: PackageCheck, color: "blue", title: `${draftProducts} products waiting to be cataloged`, path: "/cataloging" });
+        const discrepancies = (receipts || []).filter(r => r.status === "discrepancy").length + (shipments || []).filter(s => s.status === "discrepancy").length;
+        if (discrepancies > 0) list.push({ icon: AlertTriangle, color: "red", count: discrepancies, key: "notif.discrepancies", path: "/audit-trail" });
 
-      const discrepancies = (receipts || []).filter(r => r.status === "discrepancy").length + (shipments || []).filter(s => s.status === "discrepancy").length;
-      if (discrepancies > 0) list.push({ icon: AlertTriangle, color: "red", title: `${discrepancies} discrepancies need attention`, path: "/audit-trail" });
+        setRawAlerts(list);
+        setRawReminders(reminders || []);
+      } catch (err) {
+        console.error("Notifications error:", err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
-      const reminders = await loadReminders();
-      const reminderItems = describeReminders(reminders, t).map(r => ({
-        icon: REMINDER_ICONS[r.key] || AlertTriangle,
-        color: r.level === "critical" ? "red" : r.level === "warning" ? "amber" : "blue",
-        title: r.title,
-        path: r.path,
-      }));
-
-      setAlerts([...reminderItems, ...list]);
-    } catch (err) {
-      console.error("Notifications error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Derive translated alerts at render time — re-runs whenever lang/t changes.
+  const alerts = useMemo(() => {
+    const reminderItems = describeReminders(rawReminders, t).map(r => ({
+      icon: REMINDER_ICONS[r.key] || AlertTriangle,
+      color: r.level === "critical" ? "red" : r.level === "warning" ? "amber" : "blue",
+      title: r.title,
+      detail: r.detail,
+      path: r.path,
+    }));
+    const entityItems = rawAlerts.map(a => ({ ...a, title: `${a.count} ${t(a.key)}` }));
+    return [...reminderItems, ...entityItems];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawReminders, rawAlerts, lang]);
 
   const colorMap = {
     amber: "bg-amber-50 text-amber-600",
@@ -103,19 +118,19 @@ export default function Notifications() {
       {open && (
         <div className="absolute right-0 top-full mt-2 w-80 rounded-lg border bg-popover shadow-lg z-50">
           <div className="flex items-center justify-between border-b p-3">
-            <p className="text-sm font-semibold">Notifications</p>
-            {alerts.length > 0 && <span className="text-xs text-muted-foreground">{alerts.length} alerts</span>}
+            <p className="text-sm font-semibold">{t("notif.title")}</p>
+            {alerts.length > 0 && <span className="text-xs text-muted-foreground">{alerts.length} {t("notif.alerts")}</span>}
           </div>
           <div className="max-h-96 overflow-y-auto">
             {loading ? (
-              <div className="p-6 text-center text-sm text-muted-foreground">Loading...</div>
+              <div className="p-6 text-center text-sm text-muted-foreground">{t("notif.loading")}</div>
             ) : alerts.length === 0 ? (
               <div className="p-6 text-center">
                 <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50">
                   <Bell className="h-5 w-5 text-emerald-500" />
                 </div>
-                <p className="text-sm font-medium">All caught up!</p>
-                <p className="text-xs text-muted-foreground mt-0.5">No pending alerts</p>
+                <p className="text-sm font-medium">{t("notif.all_caught_up")}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t("notif.no_alerts")}</p>
               </div>
             ) : (
               <div className="p-2">
@@ -128,7 +143,10 @@ export default function Notifications() {
                     <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg shrink-0", colorMap[alert.color])}>
                       <alert.icon className="h-4 w-4" />
                     </div>
-                    <p className="text-sm text-foreground">{alert.title}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-foreground truncate">{alert.title}</p>
+                      {alert.detail && <p className="text-xs text-muted-foreground">{alert.detail}</p>}
+                    </div>
                   </button>
                 ))}
               </div>

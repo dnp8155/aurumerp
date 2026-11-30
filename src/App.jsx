@@ -38,6 +38,8 @@ import VendorPayouts from '@/pages/VendorPayouts';
 import Money from '@/pages/Money';
 import Sales from '@/pages/Sales';
 import Stock from '@/pages/Stock';
+import StockWriteOffs from '@/pages/StockWriteOffs';
+import Pricing from '@/pages/Pricing';
 import UserRoles from '@/pages/UserRoles';
 import HR from '@/pages/HR';
 import WarehouseDashboard from '@/pages/Warehouse';
@@ -116,6 +118,8 @@ const AuthenticatedApp = () => {
         <Route path="/money" element={<Money />} />
         <Route path="/sales" element={<Sales />} />
         <Route path="/stock" element={<Stock />} />
+        <Route path="/stock-writeoffs" element={<StockWriteOffs />} />
+        <Route path="/pricing" element={<Pricing />} />
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />

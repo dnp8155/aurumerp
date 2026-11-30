@@ -7,6 +7,7 @@ const TABS = [
   { to: "/sales", labelKey: "nav.sales" },
   { to: "/stock", labelKey: "nav.stock" },
   { to: "/vendors", labelKey: "nav.vendors" },
+  { to: "/pricing", labelKey: "nav.pricing" },
   { to: "/returns", labelKey: "nav.returns" },
   { to: "/hr", labelKey: "nav.staff" },
   { to: "/money", labelKey: "nav.money" },

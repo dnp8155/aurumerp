@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import BarcodeDisplay from "@/components/erp/BarcodeDisplay";
 import ProductImageScanner from "@/components/erp/ProductImageScanner";
 import PreInsertProduct from "@/components/erp/PreInsertProduct";
+import NewProductInline from "@/components/erp/NewProductInline";
 import VendorForm from "@/components/erp/VendorForm";
 import ConfirmCloseDialog from "@/components/erp/ConfirmCloseDialog";
 import NextStepDialog from "@/components/erp/NextStepDialog";
@@ -25,6 +26,7 @@ const createEmptyItem = () => ({
   pricing_mode: "automatic", calculated_price: 0, manual_override_price: null, final_price: 0,
   override_reason: "", gst_rate: 3, gst_amount: 0, gst_pricing_type: "exclusive", taxable_amount: 0,
   selling_price: 0, dozens_per_box: 4, vertical: "",
+  is_new_product: false, vendor_sku_code: "", _img_token: "",
 });
 
 export default function PurchaseOrderCreate() {
@@ -53,6 +55,7 @@ export default function PurchaseOrderCreate() {
   const [addVendorOpen, setAddVendorOpen] = useState(false);
   const [vendorDirty, setVendorDirty] = useState(false);
   const [nextStep, setNextStep] = useState(null);
+  const [uploadingIdx, setUploadingIdx] = useState(null);
   const [form, setForm] = useState({
     po_number: "", vendor_id: "", store_id: "", expected_delivery: "", notes: "",
     items: [createEmptyItem()], total_amount: 0,
@@ -171,6 +174,59 @@ export default function PurchaseOrderCreate() {
   const addItem = () => setForm({ ...form, items: [...form.items, createEmptyItem()] });
   const removeItem = (idx) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
 
+  const handleProductSelect = (idx, v) => {
+    if (v === "__new__") {
+      const items = [...form.items];
+      items[idx] = { ...items[idx], is_new_product: true, product_code: "", product_name: items[idx].product_name || "", short_code: "", _img_token: items[idx]._img_token || `NEW-${Date.now()}-${idx}` };
+      setForm({ ...form, items });
+      return;
+    }
+    if (form.items[idx].is_new_product) {
+      const items = [...form.items];
+      items[idx] = { ...items[idx], is_new_product: false, vendor_sku_code: "", _img_token: "" };
+      setForm({ ...form, items });
+    }
+    updateItem(idx, "product_code", v);
+  };
+
+  const revertToExisting = (idx) => {
+    const items = [...form.items];
+    // remove any pending image captured for this new product
+    const token = items[idx]._img_token;
+    const remaining = (form._pending_images || []).filter((p) => !(p._img_token && p._img_token === token));
+    items[idx] = { ...items[idx], is_new_product: false, vendor_sku_code: "", _img_token: "", product_name: "", product_code: "" };
+    setForm({ ...form, items, _pending_images: remaining });
+  };
+
+  const handleNewProductImage = async (idx, file) => {
+    const item = form.items[idx];
+    if (!item._img_token) return;
+    setUploadingIdx(idx);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+      setForm((prev) => ({
+        ...prev,
+        _pending_images: [...(prev._pending_images || []).filter((p) => !(p._img_token && p._img_token === item._img_token)), { _img_token: item._img_token, image_url: file_url }],
+      }));
+      toast({ title: "Image uploaded" });
+    } catch (err) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingIdx(null);
+    }
+  };
+
+  const removeNewProductImage = (idx) => {
+    const token = form.items[idx]._img_token;
+    setForm((prev) => ({ ...prev, _pending_images: (prev._pending_images || []).filter((p) => !(p._img_token && p._img_token === token)) }));
+  };
+
+  const updateNewProduct = (idx, field, value) => {
+    const items = [...form.items];
+    items[idx] = { ...items[idx], [field]: value };
+    setForm({ ...form, items });
+  };
+
   const startOverride = (idx) => {
     setOverrideIdx(idx);
     setOverridePrice(form.items[idx].final_price || form.items[idx].calculated_price || 0);
@@ -226,6 +282,13 @@ export default function PurchaseOrderCreate() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.vendor_id || !form.store_id) { toast({ title: "Error", description: "Select vendor and store", variant: "destructive" }); return; }
+    if (!form.items || form.items.length === 0) { toast({ title: "No items", description: "Add at least one product line to the PO.", variant: "destructive" }); return; }
+    const badQty = form.items.find((it) => !it.quantity || Number(it.quantity) <= 0);
+    if (badQty) { toast({ title: "Invalid quantity", description: `Enter a quantity greater than 0 for "${badQty.product_name || badQty.sku || "an item"}".`, variant: "destructive" }); return; }
+    const badPrice = form.items.find((it) => it.unit_price === undefined || it.unit_price === null || it.unit_price === "" || Number(it.unit_price) < 0);
+    if (badPrice) { toast({ title: "Invalid unit price", description: `Enter a valid unit price for "${badPrice.product_name || badPrice.sku || "an item"}".`, variant: "destructive" }); return; }
+    const missingNewName = form.items.find((it) => it.is_new_product && !(it.product_name || "").trim());
+    if (missingNewName) { toast({ title: "Product name required", description: "Enter a name for every new product added to the PO.", variant: "destructive" }); return; }
     try {
       const vendor = vendors.find((v) => v.id === form.vendor_id);
       const store = stores.find((s) => s.id === form.store_id);
@@ -248,7 +311,10 @@ export default function PurchaseOrderCreate() {
       setGeneratingBarcodes(true);
       const po = await base44.entities.PurchaseOrder.create({
         ...form, items: itemsWithPricing, po_number: poNumber,
-        vendor_name: vendor?.name || "", store_name: store?.name || "", status: "approved",
+        vendor_name: vendor?.name || "", store_name: store?.name || "",
+        status: "pending_approval",
+        approval_stage: "accounts_review",
+        approval_chain: [{ step: "Procurement", role: "Procurement", status: "approved", approver: user?.full_name || user?.email || "Procurement", date: new Date().toISOString(), comment: "PO created & submitted for approval" }],
         vendor_gst_number: vendorGstNumber,
         vendor_gst_pricing_type: vendorGstPricingType,
         company_gst_registration_id: selectedGstRegId || "",
@@ -268,7 +334,7 @@ export default function PurchaseOrderCreate() {
       const pendingImages = form._pending_images || [];
       for (const item of itemsWithPricing) {
         if (!item.product_code && !item.product_name) continue;
-        const pendingImg = pendingImages.find((p) => p.product_name === item.product_name);
+        const pendingImg = (item._img_token && pendingImages.find((p) => p._img_token === item._img_token)) || pendingImages.find((p) => !p._img_token && p.product_name === item.product_name);
         let product;
         if (item.product_code) {
           const existingProducts = await base44.entities.Product.filter({ sku: item.product_code });
@@ -300,6 +366,7 @@ export default function PurchaseOrderCreate() {
         } else {
           product = await base44.entities.Product.create({
             sku: `AI-${Date.now().toString().slice(-6)}`, name: item.product_name,
+            vendor_sku_code: item.vendor_sku_code || "",
             vertical: pendingImg?.vertical || "Art Jewellery",
             category: pendingImg?.category || "General",
             sub_category: pendingImg?.sub_category || "",
@@ -558,10 +625,20 @@ export default function PurchaseOrderCreate() {
                 <div className="flex flex-col gap-2 md:grid md:grid-cols-[repeat(13,minmax(0,1fr))] md:gap-2 md:items-center">
                   <div className="md:col-span-2">
                     <span className="md:hidden text-xs font-medium text-muted-foreground mb-1 block">Product</span>
-                    <Select value={item.product_code} onValueChange={(v) => updateItem(idx, "product_code", v)}>
-                      <SelectTrigger className="h-8"><SelectValue placeholder="Select product" /></SelectTrigger>
-                      <SelectContent>{barcodeProducts.map((p) => <SelectItem key={p.id} value={p.product_code}>{p.product_code} — {p.product_name}</SelectItem>)}</SelectContent>
-                    </Select>
+                    {item.is_new_product ? (
+                      <div className="flex items-center gap-2 h-8 px-2 rounded-md border border-blue-300 bg-blue-50">
+                        <span className="text-xs font-semibold text-blue-700">🆕 New</span>
+                        <span className="text-sm truncate">{item.product_name || "Enter name below"}</span>
+                      </div>
+                    ) : (
+                      <Select value={item.product_code} onValueChange={(v) => handleProductSelect(idx, v)}>
+                        <SelectTrigger className="h-8"><SelectValue placeholder="Select product" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__new__">➕ Add new product</SelectItem>
+                          {barcodeProducts.map((p) => <SelectItem key={p.id} value={p.product_code}>{p.product_code} — {p.product_name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )}
                   </div>
                   <div className="md:col-span-2 flex items-center gap-1">
                     <span className="md:hidden text-xs font-medium text-muted-foreground mb-1 block w-full">Qty / Unit / Nos</span>
@@ -654,6 +731,18 @@ export default function PurchaseOrderCreate() {
                       ₹{(calcPerNosPrice(item) || 0).toFixed(2)}/nos
                     </span>
                   </div>
+                )}
+
+                {item.is_new_product && (
+                  <NewProductInline
+                    item={item}
+                    onUpdate={(field, value) => updateNewProduct(idx, field, value)}
+                    onImage={(file) => handleNewProductImage(idx, file)}
+                    onRemoveImage={() => removeNewProductImage(idx)}
+                    onRevert={() => revertToExisting(idx)}
+                    uploading={uploadingIdx === idx}
+                    pendingImage={(form._pending_images || []).find((p) => p._img_token === item._img_token)?.image_url}
+                  />
                 )}
 
                 {viewCalcIdx === idx && (

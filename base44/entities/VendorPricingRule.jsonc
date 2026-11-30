@@ -25,6 +25,21 @@
       "default": true,
       "title": "Is Active"
     },
+    "applies_to_channel": {
+      "type": "string",
+      "enum": [
+        "all",
+        "store",
+        "ecommerce"
+      ],
+      "default": "all",
+      "title": "Applies To Channel",
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
     "steps": {
       "type": "array",
       "title": "Calculation Steps",

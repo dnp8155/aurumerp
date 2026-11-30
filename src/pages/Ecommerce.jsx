@@ -18,6 +18,7 @@ import {
 import StatusBadge from "@/components/erp/StatusBadge";
 import PageHeader from "@/components/erp/PageHeader";
 import EmptyState from "@/components/erp/EmptyState";
+import EcomChannelHealth from "@/components/erp/EcomChannelHealth";
 import { useToast } from "@/components/ui/use-toast";
 import { useI18n } from "@/lib/i18n";
 import ConfirmCloseDialog from "@/components/erp/ConfirmCloseDialog";
@@ -196,6 +197,8 @@ export default function Ecommerce() {
         </Button>
         <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" /> New Order</Button>
       </PageHeader>
+
+      <EcomChannelHealth />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
         <div className="rounded-xl border bg-card p-4">

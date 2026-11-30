@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Gem, ArrowRight } from "lucide-react";
+import { Gem, ArrowRight, FileX } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import PageHeader from "@/components/erp/PageHeader";
 
@@ -39,6 +40,7 @@ function KpiCard({ label, value, sub, trend }) {
 }
 
 export default function Stock() {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -162,7 +164,9 @@ export default function Stock() {
 
   return (
     <div className="p-4 lg:p-6 max-w-7xl mx-auto">
-      <PageHeader title="Stock" description="Your shop at a glance" />
+      <PageHeader title="Stock" description="Your shop at a glance">
+        <Button variant="outline" size="sm" onClick={() => navigate("/stock-writeoffs")}><FileX className="mr-2 h-4 w-4" /> Write-off Stock</Button>
+      </PageHeader>
 
       {/* filters */}
       <div className="flex flex-wrap gap-3 mb-5">

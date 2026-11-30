@@ -1,0 +1,86 @@
+{
+  "name": "LoyaltyTransaction",
+  "type": "object",
+  "properties": {
+    "customer_id": {
+      "type": "string",
+      "title": "Customer ID"
+    },
+    "customer_name": {
+      "type": "string",
+      "title": "Customer Name"
+    },
+    "customer_phone": {
+      "type": "string",
+      "title": "Customer Phone"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "earn",
+        "redeem",
+        "return_adjust",
+        "manual"
+      ],
+      "title": "Transaction Type",
+      "enumColors": [
+        "green",
+        "blue",
+        "amber",
+        "gray"
+      ]
+    },
+    "points": {
+      "type": "number",
+      "default": 0,
+      "title": "Points (signed: + earn, - redeem/adjust)"
+    },
+    "balance_after": {
+      "type": "number",
+      "default": 0,
+      "title": "Balance After"
+    },
+    "amount_reference": {
+      "type": "number",
+      "default": 0,
+      "title": "Reference Amount (\u20b9)"
+    },
+    "reference_type": {
+      "type": "string",
+      "enum": [
+        "sale",
+        "return",
+        "manual"
+      ],
+      "title": "Reference Type"
+    },
+    "reference_id": {
+      "type": "string",
+      "title": "Reference ID"
+    },
+    "reference_number": {
+      "type": "string",
+      "title": "Reference Number"
+    },
+    "rate": {
+      "type": "string",
+      "title": "Rate Used",
+      "default": "1 pt = \u20b91 discount; 1 pt per \u20b9100 spent"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "customer_id",
+    "type",
+    "points"
+  ],
+  "rls": {
+    "read": {},
+    "create": {},
+    "update": {},
+    "delete": {}
+  }
+}

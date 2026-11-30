@@ -63,7 +63,8 @@ export default function Allocations() {
     bilty_number: "",
     notes: "",
   });
-  const allocDirty = useFormDirty(dialogOpen, form);
+  const [ecomChannels, setEcomChannels] = useState({});
+  const allocDirty = useFormDirty(dialogOpen, form) || Object.values(ecomChannels).some((q) => Number(q) > 0);
 
   useEffect(() => { loadData(); }, []);
 
@@ -102,7 +103,9 @@ export default function Allocations() {
   const availableStock = sourceInventory ? (sourceInventory.quantity || 0) : 0;
   const alreadyAllocated = sourceInventory ? (sourceInventory.allocated_quantity || 0) : 0;
   const remainingStock = availableStock - alreadyAllocated;
-  const newAllocTotal = form.lines.reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+  const newAllocTotal = form.channel === "ecommerce"
+    ? Object.values(ecomChannels).reduce((s, q) => s + (Number(q) || 0), 0)
+    : form.lines.reduce((s, l) => s + (Number(l.quantity) || 0), 0);
   const overStock = newAllocTotal > remainingStock;
 
   const destinationStores = useMemo(() => {
@@ -140,6 +143,20 @@ export default function Allocations() {
 
   const handleChannelChange = (ch) => {
     setForm(f => ({ ...f, channel: ch, lines: [{ destination: "", quantity: 1 }] }));
+    if (ch !== "ecommerce") setEcomChannels({});
+  };
+
+  const toggleEcomChannel = (ch) => {
+    setEcomChannels((prev) => {
+      const next = { ...prev };
+      if (next[ch]) delete next[ch];
+      else next[ch] = 1;
+      return next;
+    });
+  };
+
+  const setEcomQty = (ch, qty) => {
+    setEcomChannels((prev) => ({ ...prev, [ch]: Number(qty) || 0 }));
   };
 
   const handleSubmit = async (e) => {
@@ -148,7 +165,12 @@ export default function Allocations() {
       toast({ title: "Error", description: "Select product and source store", variant: "destructive" });
       return;
     }
-    const validLines = form.lines.filter(l => l.destination && Number(l.quantity) > 0);
+    let validLines = form.lines.filter(l => l.destination && Number(l.quantity) > 0);
+    if (form.channel === "ecommerce") {
+      validLines = Object.entries(ecomChannels)
+        .filter(([, q]) => Number(q) > 0)
+        .map(([destination, quantity]) => ({ destination, quantity: Number(quantity) }));
+    }
     if (validLines.length === 0) {
       toast({ title: "Error", description: "Add at least one destination", variant: "destructive" });
       return;
@@ -275,6 +297,7 @@ export default function Allocations() {
       setNextStep({ key: "allocation" });
       setDialogOpen(false);
       resetForm();
+      setEcomChannels({});
       loadData();
     } catch (err) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -408,53 +431,78 @@ export default function Allocations() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <Label>
-                    {form.channel === "ecommerce" ? "E-commerce Channels" : "Destination Stores"}
+                    {form.channel === "ecommerce" ? "E-commerce Channels (enable per channel)" : "Destination Stores"}
                   </Label>
-                  <Button type="button" variant="outline" size="sm" onClick={addLine}>
-                    <Plus className="h-3 w-3 mr-1" /> Add
-                  </Button>
+                  {form.channel !== "ecommerce" && (
+                    <Button type="button" variant="outline" size="sm" onClick={addLine}>
+                      <Plus className="h-3 w-3 mr-1" /> Add
+                    </Button>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  {form.lines.map((line, idx) => (
-                    <div key={idx} className="flex gap-2 items-start">
-                      <div className="flex-1">
-                        {form.channel === "ecommerce" ? (
-                          <Select value={line.destination} onValueChange={v => updateLine(idx, "destination", v)}>
-                            <SelectTrigger><SelectValue placeholder="Select channel" /></SelectTrigger>
-                            <SelectContent>
-                              {ECOMMERCE_CHANNELS.map(ch => <SelectItem key={ch} value={ch}>{ch}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        ) : (
+                {form.channel === "ecommerce" ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {ECOMMERCE_CHANNELS.map((ch) => {
+                      const enabled = !!ecomChannels[ch];
+                      return (
+                        <label key={ch} className={`flex flex-col gap-2 rounded-lg border p-3 cursor-pointer transition-colors ${enabled ? "border-primary bg-primary/5" : "border-input hover:bg-accent"}`}>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={enabled}
+                              onChange={() => toggleEcomChannel(ch)}
+                              className="h-4 w-4 rounded"
+                            />
+                            <span className={`text-sm font-medium ${enabled ? "text-primary" : ""}`}>{ch}</span>
+                          </div>
+                          {enabled && (
+                            <Input
+                              type="number"
+                              min="1"
+                              value={ecomChannels[ch]}
+                              onChange={(e) => setEcomQty(ch, e.target.value)}
+                              placeholder="Qty"
+                              className="h-8"
+                              onClick={(e) => e.preventDefault()}
+                            />
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {form.lines.map((line, idx) => (
+                      <div key={idx} className="flex gap-2 items-start">
+                        <div className="flex-1">
                           <Select value={line.destination} onValueChange={v => updateLine(idx, "destination", v)}>
                             <SelectTrigger><SelectValue placeholder="Select destination store" /></SelectTrigger>
                             <SelectContent>
                               {destinationStores.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                             </SelectContent>
                           </Select>
-                        )}
-                        {form.channel !== "ecommerce" && line.destination && selectedDestStore(line.destination) && (
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                            <MapPin className="h-3 w-3" /> {buildStoreLocation(selectedDestStore(line.destination))}
-                          </div>
+                          {line.destination && selectedDestStore(line.destination) && (
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                              <MapPin className="h-3 w-3" /> {buildStoreLocation(selectedDestStore(line.destination))}
+                            </div>
+                          )}
+                        </div>
+                        <Input
+                          type="number"
+                          min="1"
+                          value={line.quantity}
+                          onChange={e => updateLine(idx, "quantity", Number(e.target.value))}
+                          className="w-24"
+                          placeholder="Qty"
+                        />
+                        {form.lines.length > 1 && (
+                          <Button type="button" variant="ghost" size="icon" onClick={() => removeLine(idx)}>
+                            <X className="h-4 w-4 text-destructive" />
+                          </Button>
                         )}
                       </div>
-                      <Input
-                        type="number"
-                        min="1"
-                        value={line.quantity}
-                        onChange={e => updateLine(idx, "quantity", Number(e.target.value))}
-                        className="w-24"
-                        placeholder="Qty"
-                      />
-                      {form.lines.length > 1 && (
-                        <Button type="button" variant="ghost" size="icon" onClick={() => removeLine(idx)}>
-                          <X className="h-4 w-4 text-destructive" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Transfer Type */}
