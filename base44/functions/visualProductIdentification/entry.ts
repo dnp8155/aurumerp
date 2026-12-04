@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { secrets } from 'base44:runtime';
 import { parseCredentials, getAccessToken, searchProducts } from '../../shared/googleVision.js';
 
 export default async function(req) {
@@ -42,7 +43,7 @@ export default async function(req) {
       }, { status: 400 });
     }
 
-    const credsRaw = process.env.GOOGLE_VISION_CREDENTIALS;
+    const credsRaw = secrets.get('GOOGLE_VISION_CREDENTIALS');
     if (!credsRaw) {
       return Response.json({
         error: 'Google service account credentials not set. Add GOOGLE_VISION_CREDENTIALS in app secrets.',

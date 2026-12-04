@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { CalendarClock, Plus, Search, Eye, X, Trash2, RotateCcw, Clock, AlertTriangle, Printer } from "lucide-react";
+import { CalendarClock, Plus, Search, Eye, X, Trash2, RotateCcw, Clock, AlertTriangle, CheckCircle2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ import { fuzzyMatchAny } from "@/lib/fuzzySearch";
 import RentalReceiptPrint from "@/components/erp/RentalReceiptPrint";
 import RentalImageUpload from "@/components/erp/RentalImageUpload";
 import RentalImageViewer from "@/components/erp/RentalImageViewer";
+import RentalConditionCompare from "@/components/erp/RentalConditionCompare";
 
 const RATE_UNITS = [
   { value: "per_day", label: "Per Day" },
@@ -65,6 +66,7 @@ export default function Rentals() {
   });
   const [lineItems, setLineItems] = useState([]);
   const [returnForm, setReturnForm] = useState({ actual_return_date: "", late_fee: 0, damage_charge: 0, refund_method: "cash", refund_cheque_name: "", refund_cheque_number: "", notes: "", return_images: [] });
+  const [conditionReport, setConditionReport] = useState(null);
   const rentalDirty = useFormDirty(createOpen, { form, lineItems });
   const returnDirty = useFormDirty(!!returnRental, returnForm);
 
@@ -200,6 +202,7 @@ export default function Rentals() {
         refund_cheque_name: returnForm.refund_method === "cheque" ? returnForm.refund_cheque_name : undefined,
         refund_cheque_number: returnForm.refund_method === "cheque" ? returnForm.refund_cheque_number : undefined,
         return_images: returnForm.return_images,
+        condition_report: conditionReport || undefined,
         notes: returnForm.notes ? `${returnRental.notes || ""}\n[Return] ${returnForm.notes}`.trim() : returnRental.notes
       });
 
@@ -209,9 +212,23 @@ export default function Rentals() {
       });
       setReturnRental(null);
       setReturnForm({ actual_return_date: "", late_fee: 0, damage_charge: 0, refund_method: "cash", refund_cheque_name: "", refund_cheque_number: "", notes: "", return_images: [] });
+      setConditionReport(null);
       loadData();
     } catch (err) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleConditionResult = (report) => {
+    setConditionReport({ ...report, checked_at: new Date().toISOString() });
+    // Suggest a damage charge based on severity and the security deposit held.
+    if (!report?.damaged) return;
+    const deposit = returnRental?.security_deposit || 0;
+    const pct = { low: 0.1, medium: 0.25, high: 0.5 }[report.suggested_damage_charge] || 0;
+    if (pct > 0 && deposit > 0) {
+      const suggested = Math.round((deposit * pct) / 10) * 10;
+      setReturnForm(f => ({ ...f, damage_charge: suggested }));
+      toast({ title: `Damage charge suggested: ₹${suggested}`, description: "Review aur adjust kar sakte ho." });
     }
   };
 
@@ -340,7 +357,7 @@ export default function Rentals() {
                       <Button variant="ghost" size="icon" onClick={() => setViewRental(r)}><Eye className="h-4 w-4" /></Button>
                       {(r.status === "active" || r.status === "overdue") && (
                         <>
-                          <Button variant="outline" size="sm" onClick={() => { setReturnRental(r); setReturnForm({ actual_return_date: toDatetimeLocal(new Date()), late_fee: 0, damage_charge: 0, refund_method: r.payment_method || "cash", refund_cheque_name: "", refund_cheque_number: "", notes: "", return_images: [] }); }} className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"><RotateCcw className="mr-1 h-3.5 w-3.5" /> Return</Button>
+                          <Button variant="outline" size="sm" onClick={() => { setReturnRental(r); setReturnForm({ actual_return_date: toDatetimeLocal(new Date()), late_fee: 0, damage_charge: 0, refund_method: r.payment_method || "cash", refund_cheque_name: "", refund_cheque_number: "", notes: "", return_images: [] }); setConditionReport(null); }} className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"><RotateCcw className="mr-1 h-3.5 w-3.5" /> Return</Button>
                           <Button variant="ghost" size="icon" onClick={() => handleCancel(r)} className="text-red-600"><X className="h-4 w-4" /></Button>
                         </>
                       )}
@@ -576,6 +593,26 @@ export default function Rentals() {
                 <RentalImageViewer images={viewRental.return_images} label="↩ Return Photos (Condition at Return)" />
               )}
 
+              {viewRental.condition_report && (
+                <div className={`rounded-lg border p-3 text-sm ${viewRental.condition_report.damaged ? "border-red-200 bg-red-50" : "border-emerald-200 bg-emerald-50"}`}>
+                  <div className={`font-semibold mb-1 flex items-center gap-1.5 ${viewRental.condition_report.damaged ? "text-red-700" : "text-emerald-700"}`}>
+                    {viewRental.condition_report.damaged ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                    AI Condition Report {viewRental.condition_report.severity ? `· ${viewRental.condition_report.severity}` : ""}
+                  </div>
+                  <p className="text-xs">{viewRental.condition_report.damage_description}</p>
+                  {viewRental.condition_report.affected_parts?.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {viewRental.condition_report.affected_parts.map((p, i) => (
+                        <span key={i} className="rounded bg-white/60 px-1.5 py-0.5 text-[11px] font-medium">{p}</span>
+                      ))}
+                    </div>
+                  )}
+                  {viewRental.condition_report.recommendation && (
+                    <p className="mt-1 text-xs italic">Recommendation: {viewRental.condition_report.recommendation}</p>
+                  )}
+                </div>
+              )}
+
               {viewRental.notes && <div className="text-sm"><span className="text-muted-foreground">Notes:</span> {viewRental.notes}</div>}
             </div>
           )}
@@ -644,6 +681,13 @@ export default function Rentals() {
                 images={returnForm.return_images}
                 onChange={(imgs) => setReturnForm(f => ({ ...returnForm, return_images: imgs }))}
                 label="Return Condition Photos"
+              />
+
+              <RentalConditionCompare
+                rentalId={returnRental.id}
+                handoverImages={returnRental.handover_images || []}
+                returnImages={returnForm.return_images}
+                onResult={handleConditionResult}
               />
 
               <div>

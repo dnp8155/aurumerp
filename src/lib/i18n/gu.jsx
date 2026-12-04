@@ -815,4 +815,7 @@ export const gu = {
   "notif.shipments_transit": "શિપમેન્ટ ટ્રાન્ઝિટમાં",
   "notif.products_draft": "પ્રોડક્ટ કેટલોગ માટે બાકી",
   "notif.discrepancies": "ડિસ્ક્રેપન્સી જોઈએ",
+  "money.all_stores": "બધા સ્ટોર",
+  "money.all_categories": "બધી કેટેગરી",
+  "money.all_vendors": "બધા વેન્ડર",
 };

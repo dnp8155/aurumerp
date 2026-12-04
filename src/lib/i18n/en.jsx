@@ -815,4 +815,7 @@ export const en = {
   "notif.shipments_transit": "shipments in transit",
   "notif.products_draft": "products waiting to be cataloged",
   "notif.discrepancies": "discrepancies need attention",
+  "money.all_stores": "All stores",
+  "money.all_categories": "All categories",
+  "money.all_vendors": "All vendors",
 };

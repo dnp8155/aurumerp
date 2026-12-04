@@ -10,6 +10,9 @@ import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { signInWithProvider } from "@/lib/authMfaFlow";
+import { MfaScreen } from "@/components/MfaParts";
+import MfaFlow from "@/components/MfaFlow";
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -19,6 +22,8 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [mfaChallenge, setMfaChallenge] = useState(null);
+  const returnTo = safeReturnTo();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,10 +48,14 @@ export default function Register() {
     setLoading(true);
     try {
       const result = await base44.auth.verifyOtp({ email, otpCode });
+      if (result && result.mfa_required) {
+        setMfaChallenge(result);
+        return;
+      }
       if (result?.access_token) {
         base44.auth.setToken(result.access_token);
       }
-      window.location.href = safeReturnTo();
+      window.location.href = returnTo;
     } catch (err) {
       setError(err.message || "Invalid verification code");
     } finally {
@@ -68,8 +77,16 @@ export default function Register() {
   };
 
   const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", safeReturnTo());
+    signInWithProvider("google", returnTo);
   };
+
+  if (mfaChallenge) {
+    return (
+      <MfaScreen>
+        <MfaFlow challenge={mfaChallenge} returnTo={returnTo} />
+      </MfaScreen>
+    );
+  }
 
   if (showOtp) {
     return (

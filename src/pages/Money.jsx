@@ -5,8 +5,10 @@ import {
 } from "@/components/ui/select";
 import { useMoneyData } from "@/components/money/useMoneyData";
 import MoneyDashboard from "@/components/money/MoneyDashboard";
+import { useI18n } from "@/lib/i18n";
 
 export default function Money() {
+  const { t } = useI18n();
   const [storeId, setStoreId] = useState("");
   const [vendorId, setVendorId] = useState("");
   const [category, setCategory] = useState("");
@@ -28,23 +30,23 @@ export default function Money() {
       <div className="max-w-7xl mx-auto px-4 lg:px-6 pt-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
           <Select value={storeId} onValueChange={setStoreId}>
-            <SelectTrigger><SelectValue placeholder="All stores" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("money.all_stores")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={null}>All stores</SelectItem>
+              <SelectItem value={null}>{t("money.all_stores")}</SelectItem>
               {data.stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger><SelectValue placeholder="All categories" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("money.all_categories")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={null}>All categories</SelectItem>
+              <SelectItem value={null}>{t("money.all_categories")}</SelectItem>
               {data.categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={vendorId} onValueChange={setVendorId}>
-            <SelectTrigger><SelectValue placeholder="All vendors" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("money.all_vendors")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={null}>All vendors</SelectItem>
+              <SelectItem value={null}>{t("money.all_vendors")}</SelectItem>
               {data.vendors.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}
             </SelectContent>
           </Select>

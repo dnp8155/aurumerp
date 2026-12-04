@@ -1,0 +1,5 @@
+{
+  "name": "rentalConditionCompare",
+  "description": "Compares rental handover photos vs return photos using vision LLM to detect damage, breakage, missing parts or condition changes. Returns a structured condition report.",
+  "is_public": false
+}

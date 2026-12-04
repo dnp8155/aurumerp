@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { secrets } from 'base44:runtime';
 import {
   parseCredentials, getAccessToken, ensureProductSet, ensureProduct,
   addReferenceImage, deleteReferenceImage
@@ -29,7 +30,7 @@ export default async function(req) {
       return Response.json({ error: 'GCP Project ID not configured. Set it in Settings → AI Identification.' }, { status: 400 });
     }
 
-    const credsRaw = process.env.GOOGLE_VISION_CREDENTIALS;
+    const credsRaw = secrets.get('GOOGLE_VISION_CREDENTIALS');
     if (!credsRaw) {
       return Response.json({ error: 'Google service account credentials not set.' }, { status: 400 });
     }

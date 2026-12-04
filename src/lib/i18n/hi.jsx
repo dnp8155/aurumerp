@@ -815,4 +815,7 @@ export const hi = {
   "notif.shipments_transit": "शिपमेंट ट्रांजिट में",
   "notif.products_draft": "प्रोडक्ट कैटलॉग हेतु बाकी",
   "notif.discrepancies": "डिस्क्रेपेंसी ध्यान चाहिए",
+  "money.all_stores": "सभी स्टोर",
+  "money.all_categories": "सभी कैटेगरी",
+  "money.all_vendors": "सभी वेंडर",
 };
